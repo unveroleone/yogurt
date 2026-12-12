@@ -4,7 +4,7 @@ import { Loading } from './Loading'
 import { LoadingContent } from './LoadingContent'
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Ellipsis, Palette, Pencil, FolderPlus, Trash2 } from './Icons'
-import { Reorder, useDragControls } from 'motion/react'
+import { Reorder, preloadFeatures, useDragControls } from 'motion/react'
 import { useReducedMotion, usePopoverPresence } from '../motion'
 import type { Folder } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -15,6 +15,10 @@ import { DeleteFolder, FolderName, FolderAppearanceDialog } from './FolderDialog
 import { toasts } from './TrashToast'
 
 const sectionOpenKey = 'sidebar.foldersOpen'
+
+// motion fetches its drag code when a draggable first mounts, and a row's drag starts from its button (dragControls),
+// which motion doesn't replay once the code arrives: fetched now, a first press on a folder always drags
+void preloadFeatures()
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {
@@ -140,8 +144,10 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
   }
   const run = (fn: () => void) => { setMenu(undefined); more.current?.focus(); fn() }
   const carries = (e: DragEvent) => e.dataTransfer.types.includes(MEETING_DRAG)
+  // tabIndex: the row itself is no tab stop, so motion's own Space-and-arrows reordering never runs; it would move a
+  // folder without saving or the busy check. The keyboard moves folders with Alt+arrows on the folder's button.
   return <Reorder.Item as="div" ref={row} value={folder.id} className="workspace-folder-item" data-testid="sidebar-folder" data-folder={folder.id} data-moving={moving}
-    dragListener={false} dragControls={controls} dragConstraints={constraints} dragElastic={0} dragMomentum={false}
+    tabIndex={undefined} dragListener={false} dragControls={controls} dragConstraints={constraints} dragElastic={0} dragMomentum={false}
     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
     onDragStart={() => { dragged.current = true; setMoving(true); setMenu(undefined); onDragStart() }}
     onDragEnd={() => { setMoving(false); onDragEnd() }}>

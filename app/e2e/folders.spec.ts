@@ -85,6 +85,8 @@ test('folders reorder within their section, persist, and remain keyboard accessi
     await expect.poll(() => page.evaluate(async () => (await window.yogurt.folders.list()).map(f => f.name))).toEqual(['Charlie', 'Alpha', 'Bravo'])
     await page.reload()
     await expect(labels).toHaveText([/Charlie/, /Alpha/, /Bravo/])
+    // the rows aren't focusable themselves: only the folder's button moves it (Alt+arrows), and that saves
+    for (const row of await page.getByTestId('sidebar-folder').all()) await expect(row).not.toHaveAttribute('tabindex')
     await folder(page, 'Charlie').getByTestId('sidebar-folder-open').focus()
     await page.keyboard.press('Alt+ArrowDown')
     await expect(labels).toHaveText([/Alpha/, /Charlie/, /Bravo/])
