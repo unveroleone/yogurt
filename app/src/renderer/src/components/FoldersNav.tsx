@@ -17,8 +17,9 @@ import { toasts } from './TrashToast'
 const sectionOpenKey = 'sidebar.foldersOpen'
 
 // motion fetches its drag code when a draggable first mounts, and a row's drag starts from its button (dragControls),
-// which motion doesn't replay once the code arrives: fetched now, a first press on a folder always drags
-void preloadFeatures()
+// which motion doesn't replay once the code arrives: fetched now, it is there before the folders load. If the fetch
+// fails, a row that mounts later fetches it again.
+preloadFeatures().catch((e) => console.warn('folders: motion drag code did not preload', e))
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {

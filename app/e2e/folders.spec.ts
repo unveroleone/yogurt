@@ -90,6 +90,7 @@ test('folders reorder within their section, persist, and remain keyboard accessi
     await folder(page, 'Charlie').getByTestId('sidebar-folder-open').focus()
     await page.keyboard.press('Alt+ArrowDown')
     await expect(labels).toHaveText([/Alpha/, /Charlie/, /Bravo/])
+    await expect.poll(() => page.evaluate(async () => (await window.yogurt.folders.list()).map(f => f.name))).toEqual(['Alpha', 'Charlie', 'Bravo'])
     await folder(page, 'Charlie').getByTestId('sidebar-folder-open').click()
     await expect(page.getByTestId('folder-title')).toHaveText('Charlie')
   } finally { await app.close() }
