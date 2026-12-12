@@ -42,7 +42,7 @@
     "@types/yazl": "3.3.1",
     "@vitejs/plugin-react": "6.3.1",
     "@yogurt/picker": "workspace:^",
-    "electron": "44.12.2",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "motion": "14.14.0",
