@@ -248,6 +248,7 @@ test('the header and expanded card share confirmed mute, across collapse, reload
       await page.screenshot({ path: testInfo.outputPath(`mic-paused-note-${colorScheme}.png`) })
     }
     await page.getByTestId('note-pause').click()
+    await expect(header).toBeEnabled()
     await header.press('Space')
     await expect(page.getByText('Unmuting mic…')).toBeVisible()
     await expect(header).toHaveAttribute('aria-pressed', 'false')
