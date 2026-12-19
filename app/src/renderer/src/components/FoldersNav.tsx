@@ -18,11 +18,10 @@ const sectionOpenKey = 'sidebar.foldersOpen'
 
 // motion fetches its drag code when a draggable first mounts, and a row's drag starts from its button (dragControls),
 // which motion's own replay of an early press skips. Fetched now, it is almost always there before the folders show;
-// a press that comes first starts its drag when the code arrives (startDrag). A failed fetch is logged, and the next
-// press asks for it again.
-let dragCodeIn = false
-const dragCode = () => preloadFeatures().then(() => { dragCodeIn = true })
-dragCode().catch((e) => console.warn('folders: motion drag code did not load', e))
+// a press that comes first starts its drag once the fetch is over (startDrag). A failed fetch is logged: motion asks
+// again only when a row renders 5 s or more later, and Chromium can keep the failure until a reload.
+let dragCodeSettled = false
+const dragCode = preloadFeatures().catch((e) => console.warn('folders: motion drag code did not load', e)).finally(() => { dragCodeSettled = true })
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {
@@ -148,18 +147,26 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
   }
   const run = (fn: () => void) => { setMenu(undefined); more.current?.focus(); fn() }
   const carries = (e: DragEvent) => e.dataTransfer.types.includes(MEETING_DRAG)
+  // the row's state now, for a press that waits for motion's drag code
+  const canDrag = useRef(reorderable)
+  canDrag.current = reorderable
   // the first pointer only: a second finger would end the drag the first one holds, and save the order mid-move
   const startDrag = (e: ReactPointerEvent) => {
+    if (!e.isPrimary) return
     dragged.current = false
-    if (!reorderable || e.button !== 0 || !e.isPrimary) return
-    if (dragCodeIn) return controls.start(e, { distanceThreshold: 4 })
+    if (!reorderable || e.button !== 0) return
+    if (dragCodeSettled) return controls.start(e, { distanceThreshold: 4 })
     const press = e.nativeEvent
     let held = true
-    const release = (up: PointerEvent) => { if (up.pointerId === press.pointerId) held = false }
+    const stop = () => { held = false; window.removeEventListener('pointerup', release, true); window.removeEventListener('pointercancel', release, true) }
+    const release = (up: PointerEvent) => { if (up.pointerId === press.pointerId) stop() }
     window.addEventListener('pointerup', release, true)
     window.addEventListener('pointercancel', release, true)
-    dragCode().then(() => { if (held) controls.start(press, { distanceThreshold: 4 }) }, (err) => console.warn('folders: motion drag code did not load', err))
-      .finally(() => { window.removeEventListener('pointerup', release, true); window.removeEventListener('pointercancel', release, true) })
+    // still held, and the row can still move: not busy saving, not in a closed section, still on screen
+    void dragCode.then(() => {
+      if (held && canDrag.current && row.current?.isConnected && !row.current.closest('[inert]')) controls.start(press, { distanceThreshold: 4 })
+      if (held) stop()
+    })
   }
   // tabIndex: the row itself is no tab stop, so motion's own Space-and-arrows reordering never runs; it would move a
   // folder without saving or the busy check. The keyboard moves folders with Alt+arrows on the folder's button.
