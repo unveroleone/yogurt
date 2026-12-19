@@ -140,8 +140,10 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
   }
   const run = (fn: () => void) => { setMenu(undefined); more.current?.focus(); fn() }
   const carries = (e: DragEvent) => e.dataTransfer.types.includes(MEETING_DRAG)
+  // tabIndex: the row itself is no tab stop, so motion's own Space-and-arrows reordering never runs; it would move a
+  // folder without saving or the busy check. The keyboard moves folders with Alt+arrows on the folder's button.
   return <Reorder.Item as="div" ref={row} value={folder.id} className="workspace-folder-item" data-testid="sidebar-folder" data-folder={folder.id} data-moving={moving}
-    dragListener={false} dragControls={controls} dragConstraints={constraints} dragElastic={0} dragMomentum={false}
+    tabIndex={undefined} dragListener={false} dragControls={controls} dragConstraints={constraints} dragElastic={0} dragMomentum={false}
     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
     onDragStart={() => { dragged.current = true; setMoving(true); setMenu(undefined); onDragStart() }}
     onDragEnd={() => { setMoving(false); onDragEnd() }}>
