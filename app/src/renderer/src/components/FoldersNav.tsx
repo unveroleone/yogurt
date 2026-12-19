@@ -2,7 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { Loading } from './Loading'
 import { LoadingContent } from './LoadingContent'
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Ellipsis, Palette, Pencil, FolderPlus, Trash2 } from './Icons'
 import { Reorder, preloadFeatures, useDragControls } from 'motion/react'
 import { useReducedMotion, usePopoverPresence } from '../motion'
@@ -17,9 +17,12 @@ import { toasts } from './TrashToast'
 const sectionOpenKey = 'sidebar.foldersOpen'
 
 // motion fetches its drag code when a draggable first mounts, and a row's drag starts from its button (dragControls),
-// which motion doesn't replay once the code arrives: fetched now, it is almost always there before the folders show.
-// A failed fetch is logged; motion tries again on a later render of a row (after a 5 s pause).
-preloadFeatures().catch((e) => console.warn('folders: motion drag code did not preload', e))
+// which motion's own replay of an early press skips. Fetched now, it is almost always there before the folders show;
+// a press that comes first starts its drag when the code arrives (startDrag). A failed fetch is logged, and the next
+// press asks for it again.
+let dragCodeIn = false
+const dragCode = () => preloadFeatures().then(() => { dragCodeIn = true })
+dragCode().catch((e) => console.warn('folders: motion drag code did not load', e))
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {
@@ -145,6 +148,19 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
   }
   const run = (fn: () => void) => { setMenu(undefined); more.current?.focus(); fn() }
   const carries = (e: DragEvent) => e.dataTransfer.types.includes(MEETING_DRAG)
+  // the first pointer only: a second finger would end the drag the first one holds, and save the order mid-move
+  const startDrag = (e: ReactPointerEvent) => {
+    dragged.current = false
+    if (!reorderable || e.button !== 0 || !e.isPrimary) return
+    if (dragCodeIn) return controls.start(e, { distanceThreshold: 4 })
+    const press = e.nativeEvent
+    let held = true
+    const release = (up: PointerEvent) => { if (up.pointerId === press.pointerId) held = false }
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    dragCode().then(() => { if (held) controls.start(press, { distanceThreshold: 4 }) }, (err) => console.warn('folders: motion drag code did not load', err))
+      .finally(() => { window.removeEventListener('pointerup', release, true); window.removeEventListener('pointercancel', release, true) })
+  }
   // tabIndex: the row itself is no tab stop, so motion's own Space-and-arrows reordering never runs; it would move a
   // folder without saving or the busy check. The keyboard moves folders with Alt+arrows on the folder's button.
   return <Reorder.Item as="div" ref={row} value={folder.id} className="workspace-folder-item" data-testid="sidebar-folder" data-folder={folder.id} data-moving={moving}
@@ -154,7 +170,7 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
     onDragEnd={() => { setMoving(false); onDragEnd() }}>
     <button className="workspace-nav" data-sidebar="menu-button" aria-label={folder.name} aria-description={t('{count} meetings', { count: folder.count })} data-testid="sidebar-folder-open" data-drop={drop} aria-current={current ? 'page' : undefined}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-      onPointerDown={e => { dragged.current = false; if (reorderable && e.button === 0) controls.start(e, { distanceThreshold: 4 }) }}
+      onPointerDown={startDrag}
       onClick={e => { if (dragged.current && e.detail) { dragged.current = false; return } go(`/folder/${folder.id}`) }}
       onContextMenu={e => { e.preventDefault(); openMenu(true) }}
       onKeyDown={e => { if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') { e.preventDefault(); openMenu(false) } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? moveUp : moveDown)?.() } }}
