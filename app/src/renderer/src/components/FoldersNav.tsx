@@ -4,7 +4,7 @@ import { Loading } from './Loading'
 import { LoadingContent } from './LoadingContent'
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Ellipsis, Palette, Pencil, FolderPlus, Trash2 } from './Icons'
-import { Reorder, useDragControls } from 'motion/react'
+import { Reorder, preloadFeatures, useDragControls } from 'motion/react'
 import { useReducedMotion, usePopoverPresence } from '../motion'
 import type { Folder } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -15,6 +15,11 @@ import { DeleteFolder, FolderName, FolderAppearanceDialog } from './FolderDialog
 import { toasts } from './TrashToast'
 
 const sectionOpenKey = 'sidebar.foldersOpen'
+
+// motion fetches its drag code when a draggable first mounts, and a row's drag starts from its button (dragControls),
+// which motion doesn't replay once the code arrives: fetched now, it is almost always there before the folders show.
+// A failed fetch is logged; motion tries again on a later render of a row (after a 5 s pause).
+preloadFeatures().catch((e) => console.warn('folders: motion drag code did not preload', e))
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {

@@ -1,8 +1,11 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { preloadFeatures } from 'motion/react'
 import { Workspace } from '../src/renderer/src/components/Workspace'
 
+// motion's drag code is fetched before any render, so it never arrives after a test has taken its stubbed window away
+beforeAll(() => preloadFeatures())
 afterEach(() => vi.unstubAllGlobals())
 
 const folders = [{ id: 's1', name: 'Acme & co', createdAt: 1, count: 2, icon: 'folder' as const, color: 'default' as const }]
