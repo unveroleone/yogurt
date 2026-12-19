@@ -96,6 +96,28 @@ test('folders reorder within their section, persist, and remain keyboard accessi
   } finally { await app.close() }
 })
 
+test('a touch on the folder the mouse is dragging leaves the drag to the mouse', async () => {
+  const { app, page } = await launch()
+  try {
+    for (const name of ['Alpha', 'Bravo', 'Charlie']) await newFolder(page, name)
+    await page.getByTestId('nav-home').click()
+    const bounds = (await page.getByTestId('folder-reorder-list').boundingBox())!
+    const start = (await folder(page, 'Charlie').getByTestId('sidebar-folder-open').boundingBox())!
+    const x = start.x + 70, y = start.y + start.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    // before the mouse has moved far enough to drag: a second pointer would take over the press and drop it (the tap
+    // itself opens the folder, as a click does)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x - 20, y, id: 1 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.mouse.move(x, bounds.y - 200, { steps: 20 })
+    await page.mouse.up()
+    await expect(page.getByTestId('sidebar-folder-open')).toHaveText([/Charlie/, /Alpha/, /Bravo/])
+    await expect.poll(() => page.evaluate(async () => (await window.yogurt.folders.list()).map(f => f.name))).toEqual(['Charlie', 'Alpha', 'Bravo'])
+  } finally { await app.close() }
+})
+
 test('a folder is made in the sidebar, opens empty, and is renamed in place and from its menu', async () => {
   const { app, page } = await launch()
   try {

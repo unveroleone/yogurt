@@ -142,11 +142,26 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
   }
   const run = (fn: () => void) => { setMenu(undefined); more.current?.focus(); fn() }
   const carries = (e: DragEvent) => e.dataTransfer.types.includes(MEETING_DRAG)
-  // the first pointer only: a second one would end the drag the first one holds, and save the order mid-move
+  // one pointer at a time, from its press to its release: a second one (another finger, a touch while the mouse is
+  // down) would end the drag the first one holds, before or after it passes the threshold
+  const owner = useRef<number>(undefined)
   const startDrag = (e: ReactPointerEvent) => {
-    if (!e.isPrimary || moving) return
+    if (owner.current !== undefined || !e.isPrimary) return
     dragged.current = false
-    if (reorderable && e.button === 0) controls.start(e, { distanceThreshold: 4 })
+    if (!reorderable || e.button !== 0) return
+    const id = owner.current = e.pointerId
+    // or when the window loses focus, where a release can go unseen
+    const release = (up: PointerEvent | FocusEvent) => {
+      if (up instanceof PointerEvent && up.pointerId !== id) return
+      owner.current = undefined
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('blur', release)
+    }
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('blur', release)
+    controls.start(e, { distanceThreshold: 4 })
   }
   // tabIndex: the row itself is no tab stop, so motion's own Space-and-arrows reordering never runs; it would move a
   // folder without saving or the busy check. The keyboard moves folders with Alt+arrows on the folder's button.
